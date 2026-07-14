@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no" />
+<title>Gesture Vision — Live Hand Gesture Display</title>
+<meta name="description" content="Real-time hand gesture recognition in the browser. Raise 1-4 fingers or make a fist to reveal a photo." />
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <!-- ============ HEADER ============ -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-text">GESTURE<span class="brand-text-accent">VISION</span></span>
+    </div>
+    <div class="topbar-status" id="topbarStatus">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">INITIALIZING</span>
+    </div>
+    <div class="topbar-actions">
+      <button class="icon-btn" id="mirrorBtn" title="Toggle mirror mode" aria-label="Toggle mirror mode">
+        <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 2v20M5 6l-3 6 3 6M19 6l3 6-3 6" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="icon-btn" id="fullscreenBtn" title="Full-screen mode" aria-label="Full-screen mode">
+        <svg viewBox="0 0 24 24" width="18" height="18"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ============ MAIN STAGE ============ -->
+  <main class="stage">
+
+    <!-- Left: live camera viewfinder -->
+    <section class="panel camera-panel" aria-label="Live camera feed">
+      <div class="viewfinder" id="viewfinder">
+        <video id="inputVideo" playsinline autoplay muted></video>
+        <canvas id="overlayCanvas"></canvas>
+
+        <span class="bracket bracket-tl"></span>
+        <span class="bracket bracket-tr"></span>
+        <span class="bracket bracket-bl"></span>
+        <span class="bracket bracket-br"></span>
+        <div class="scanline" aria-hidden="true"></div>
+
+        <!-- loading state -->
+        <div class="overlay-state" id="loadingState">
+          <div class="spinner"></div>
+          <p id="loadingText">Starting camera…</p>
+          <p class="overlay-sub">Please allow camera access when prompted</p>
+        </div>
+
+        <!-- permission denied / error state (With Reload Button) -->
+        <div class="overlay-state overlay-error" id="errorState" hidden>
+          <svg viewBox="0 0 24 24" width="36" height="36"><path d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <p id="errorTitle">Camera access denied</p>
+          <p class="overlay-sub" id="errorSub">Enable camera permission in your browser settings, then reload this page.</p>
+          <button id="reloadBtn" class="icon-btn" style="width: auto; padding: 0 16px; margin-top: 10px; font-size: 13px;">Retry Connection</button>
+        </div>
+      </div>
+
+      <!-- debounce / lock progress ring -->
+      <div class="lock-readout">
+        <svg class="lock-ring" viewBox="0 0 44 44" width="44" height="44">
+          <circle class="lock-ring-track" cx="22" cy="22" r="19" />
+          <circle class="lock-ring-fill" id="lockRingFill" cx="22" cy="22" r="19" />
+        </svg>
+        <div class="lock-readout-text">
+          <span class="lock-label">LOCKING</span>
+          <span class="lock-value" id="lockPercent">0%</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: gesture label + result image -->
+    <section class="panel display-panel" aria-label="Detected gesture and image">
+      <div class="gesture-readout">
+        <span class="gesture-eyebrow">DETECTED GESTURE</span>
+        <span class="gesture-label" id="gestureLabel">NO HAND</span>
+      </div>
+
+      <div class="image-frame" id="imageFrame">
+        <img id="gestureImage" src="" alt="" />
+        <div class="image-placeholder" id="imagePlaceholder">
+          <span>Show 1–4 fingers, or a closed fist, to the camera</span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ============ FOOTER STATUS BAR ============ -->
+  <footer class="statusbar">
+    <div class="statusbar-item">
+      <span class="statusbar-key">FPS</span>
+      <span class="statusbar-val mono" id="fpsVal">0</span>
+    </div>
+    <div class="statusbar-item">
+      <span class="statusbar-key">HAND</span>
+      <span class="statusbar-val mono" id="handVal">NONE</span>
+    </div>
+    <div class="statusbar-item">
+      <span class="statusbar-key">FINGERS</span>
+      <span class="statusbar-val mono" id="fingersVal">–</span>
+    </div>
+    <div class="statusbar-item statusbar-item-grow">
+      <span class="statusbar-key">MODE</span>
+      <span class="statusbar-val mono" id="modeVal">MIRRORED</span>
+    </div>
+  </footer>
+</div>
+
+<script>
+  window.__GESTURE_IMAGES__ = {{ gesture_images | tojson }};
+</script>
+<script type="module" src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
